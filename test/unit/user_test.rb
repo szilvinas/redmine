@@ -904,6 +904,40 @@ class UserTest < ActiveSupport::TestCase
     assert_equal user, User.find_by_api_key(token.value)
   end
 
+  test "#find_by_api_key should authenticate and return user for valid PAT and touch last_used_at" do
+    user = User.generate!
+    pat = PersonalAccessToken.create!(user: user, name: 'PAT test')
+    assert_nil pat.last_used_at
+
+    assert_equal user, User.find_by_api_key(pat.raw_token)
+    assert_not_nil pat.reload.last_used_at
+  end
+
+  test "#find_by_api_key should return nil for expired PAT" do
+    user = User.generate!
+    pat = PersonalAccessToken.create!(user: user, name: 'Expired PAT', expires_at: 1.day.ago)
+
+    assert_nil User.find_by_api_key(pat.raw_token)
+    assert_nil pat.reload.last_used_at
+  end
+
+  test "#find_by_api_key should return nil for PAT of locked user" do
+    user = User.generate!
+    user.lock!
+    pat = PersonalAccessToken.create!(user: user, name: 'Locked user PAT')
+
+    assert_nil User.find_by_api_key(pat.raw_token)
+  end
+
+  test "#find_by_personal_access_token should return user for valid PAT and nil for legacy token" do
+    user = User.generate!
+    pat = PersonalAccessToken.create!(user: user, name: 'PAT test')
+    token = Token.create!(user: user, action: 'api')
+
+    assert_equal user, User.find_by_personal_access_token(pat.raw_token)
+    assert_nil User.find_by_personal_access_token(token.value)
+  end
+
   def test_default_admin_account_changed_should_return_false_if_account_was_not_changed
     user = User.find_by_login("admin")
     user.password = "admin"

@@ -102,6 +102,7 @@ class User < Principal
   has_one :api_token, lambda {where "#{table.name}.action='api'"}, :class_name => 'Token'
   has_many :email_addresses, :dependent => :delete_all
   has_many :reactions, dependent: :delete_all
+  has_many :personal_access_tokens, :dependent => :destroy
   belongs_to :auth_source
 
   scope :logged, lambda {where("#{User.table_name}.status <> #{STATUS_ANONYMOUS}")}
@@ -551,7 +552,11 @@ class User < Principal
   end
 
   def self.find_by_api_key(key)
-    Token.find_active_user('api', key)
+    PersonalAccessToken.find_active_user(key) || Token.find_active_user('api', key)
+  end
+
+  def self.find_by_personal_access_token(key)
+    PersonalAccessToken.find_active_user(key)
   end
 
   # Makes find_by_mail case-insensitive

@@ -139,6 +139,8 @@ class ApplicationController < ActionController::Base
         else
           doorkeeper_render_error
         end
+      elsif (bearer_token = bearer_token_from_request) && (pat_user = User.find_by_api_key(bearer_token))
+        user = pat_user
       elsif /\ABasic /i.match?(request.authorization.to_s)
         # HTTP Basic, either username/password or API key/random
         authenticate_with_http_basic do |username, password|
@@ -730,6 +732,12 @@ class ApplicationController < ActionController::Base
       params[:key].to_s
     elsif request.headers["X-Redmine-API-Key"].present?
       request.headers["X-Redmine-API-Key"].to_s
+    end
+  end
+
+  def bearer_token_from_request
+    if request.authorization.to_s =~ /\ABearer\s+(.+)\z/i
+      $1.to_s.strip
     end
   end
 
